@@ -209,7 +209,11 @@ const APP_URL = "https://dissacro.github.io/foodcost/";
 const SHARE_URL = APP_URL + "?ref=condividi";
 const SHARE_TXT = "Uso Food Cost per tenere sotto controllo food cost, magazzino e fornitori del locale. Provala:";
 const KEY = "fbc-foodcost-v1";
-const VERSION = "2.0";
+const VERSION = "2.1";
+const LIC_KEY = {"kty": "EC", "crv": "P-256", "x": "xmCKf_ZEL4_Vznobjkc_n4DzfCmp5kTDU0sIXkjV_s8", "y": "AmwgOR06c9lqOui2Bp9CNJpShJ0PTWV5m01MtLC1rN0"};
+const LIC_STORE = "fbc-foodcost-licenza", TRIAL_STORE = "fbc-foodcost-prova";
+const TRIAL_DAYS = 14, FREE_RICETTE = 10;
+const PREZZO_PRO = "149 € all'anno per locale";
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
 // ================= Dati =================
@@ -259,6 +263,65 @@ const unitP = u => u==="pz" ? "€/pz" : (u==="l" ? "€/l" : "€/kg");
 const iniziali = s => (s||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
 const byNome = (a,b)=>(a.nome||"").localeCompare(b.nome||"","it");
 const confirmBox = m => window.confirm(m);
+
+// ================= Licenza =================
+// Codice = base64url(JSON {n:nome locale, e:scadenza YYYY-MM-DD, i:id}) + "." + base64url(firma ECDSA P-256)
+const b64d = t => { t=t.replace(/-/g,"+").replace(/_/g,"/"); while(t.length%4) t+="="; return Uint8Array.from(atob(t), c=>c.charCodeAt(0)); };
+let LIC = null; // {n, e, i, code}
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+async function verificaCodice(code){
+  try{
+    code = String(code||"").trim().replace(/\s+/g,"");
+    const m = code.match(/licenza=([^&#]+)/); if(m) code = decodeURIComponent(m[1]);
+    const [pl, sig] = code.split("."); if(!pl||!sig) return null;
+    const key = await crypto.subtle.importKey("jwk", LIC_KEY, {name:"ECDSA", namedCurve:"P-256"}, false, ["verify"]);
+    const ok = await crypto.subtle.verify({name:"ECDSA", hash:"SHA-256"}, key, b64d(sig), new TextEncoder().encode(pl));
+    if(!ok) return null;
+    const d = JSON.parse(new TextDecoder().decode(b64d(pl)));
+    return Object.assign(d, {code});
+  }catch(e){ return null; }
+}
+function inizioProva(){ let t = lsGet(TRIAL_STORE); if(!t){ t = oggi(); lsSet(TRIAL_STORE, t); } return t; }
+function giorniProva(){ const ini = new Date(inizioProva()+"T00:00:00"); return Math.max(0, TRIAL_DAYS - Math.floor((Date.now()-ini)/864e5)); }
+const licAttiva = () => !!(LIC && LIC.e >= oggi());
+const isPro = () => licAttiva() || giorniProva() > 0;
+async function caricaLicenza(){
+  const c = lsGet(LIC_STORE); if(c) LIC = await verificaCodice(c);
+  const u = new URLSearchParams(location.search).get("licenza");
+  if(u){ const l = await verificaCodice(u); history.replaceState(null,"",location.pathname);
+    if(l){ LIC=l; lsSet(LIC_STORE, l.code); if(!S.settings.locale){ S.settings.locale=l.n; save(); } toast(`Licenza attivata per ${l.n} fino al ${dataIt(l.e)}`); } else toast("Codice licenza non valido"); }
+}
+function bloccato(cosa){
+  return `<div class="card" style="text-align:center;padding:24px 16px">
+    <div style="font-size:38px">🔒</div><h2 style="margin:6px 0">${cosa} è nella versione Pro</h2>
+    <p class="muted" style="margin:0 0 14px">${giorniProva()<=0?"La prova gratuita di "+TRIAL_DAYS+" giorni è finita. ":""}Con la licenza sblocchi tutto il gestionale.</p>
+    <button class="btn block" data-act="licenza">Scopri la versione Pro</button></div>`;
+}
+function schedaLicenza(){
+  const pro = licAttiva(), gp = giorniProva();
+  openSheet(`
+    <div class="sheet-h"><h2>${pro?"La tua licenza":"Food Cost Pro"}</h2><button class="btn ghost" data-close>Chiudi</button></div>
+    ${pro?`<div class="alert info" style="cursor:default"><div class="ai">✅</div><div><div class="b">Licenza attiva</div><div class="small">${esc(LIC.n)} · valida fino al ${dataIt(LIC.e)}</div></div></div>`
+      : gp>0?`<div class="alert warn" style="cursor:default"><div class="ai">⏳</div><div><div class="b">Prova gratuita: ${gp} giorni rimasti</div><div class="small">Poi restano gratis le ricette (fino a ${FREE_RICETTE}) e il food cost.</div></div></div>`
+      : `<div class="alert bad" style="cursor:default"><div class="ai">🔒</div><div><div class="b">Prova gratuita finita</div><div class="small">Ricette (fino a ${FREE_RICETTE}) e food cost restano gratis.</div></div></div>`}
+    <div class="card flat"><div class="b" style="margin-bottom:6px">Con la versione Pro</div>
+      ${["Ricette illimitate con schede tecniche","Magazzino: carichi da fattura, vendite, sprechi","Inventario e food cost reale del mese","Fornitori, listini e avvisi sugli aumenti","Ordini su WhatsApp o email","Report in PDF ed export per Excel"].map(x=>`<div class="small" style="padding:3px 0">✓ ${x}</div>`).join("")}
+      <div class="b" style="margin-top:10px;font-size:18px">${PREZZO_PRO}</div>
+      <div class="muted xs">Licenza annuale. I dati restano sul tuo dispositivo.</div></div>
+    ${pro?"":`<a class="btn cta block" href="${IG_DM}" ${NATIVE?"":'target="_blank" rel="noopener"'}>Richiedi la licenza su Instagram</a>
+    <p class="muted xs" style="text-align:center;margin:6px 0 0">Scrivici <b>LICENZA</b> e il nome del locale: ti mandiamo il codice.</p>`}
+    <label>${pro?"Rinnova con un nuovo codice":"Hai già un codice?"}</label>
+    <textarea id="licCode" placeholder="Incolla qui il codice o il link di attivazione" style="min-height:70px"></textarea>
+    <button class="btn ${pro?"sec":""} block" id="licOk" style="margin-top:10px">Attiva</button>`);
+  $("#licOk").onclick = async ()=>{
+    const l = await verificaCodice($("#licCode").value);
+    if(!l){ toast("Codice non valido. Controlla di averlo copiato tutto."); return; }
+    if(l.e < oggi()){ toast("Questo codice è scaduto il "+dataIt(l.e)); return; }
+    LIC = l; lsSet(LIC_STORE, l.code); if(!S.settings.locale){ S.settings.locale=l.n; save(); }
+    closeSheet(); render(); toast(`Licenza attivata fino al ${dataIt(l.e)}`);
+  };
+}
 
 // ================= Calcoli ricette =================
 function costoRiga(r){
@@ -382,9 +445,12 @@ function bindCommon(){
   $$("[data-go]").forEach(b=>b.onclick=()=>{ const [t,v]=b.dataset.go.split(":"); tab=t; if(t==="magazzino"&&v) magView=v; if(t==="altro") altroView=v||null; render(); window.scrollTo(0,0); });
   $$("[data-act]").forEach(b=>b.onclick=()=>AZIONI[b.dataset.act]());
 }
+const proOnly = fn => () => isPro() ? fn() : schedaLicenza();
 const AZIONI = {
-  carico:()=>editCarico(), spreco:()=>editMovimento("spreco"), vendite:()=>registraVendite(), inventario:()=>editInventario(),
-  piatto:()=>editPiatto(), articolo:()=>editIngrediente(), fornitore:()=>editFornitore(), ordine:()=>nuovoOrdine(), demo:()=>caricaDemo(), report:()=>{tab="altro";altroView="report";render();}
+  carico:proOnly(()=>editCarico()), spreco:proOnly(()=>editMovimento("spreco")), vendite:proOnly(()=>registraVendite()), inventario:proOnly(()=>editInventario()),
+  piatto:()=> (!isPro() && S.piatti.length>=FREE_RICETTE) ? schedaLicenza() : editPiatto(),
+  articolo:()=>editIngrediente(), fornitore:proOnly(()=>editFornitore()), ordine:proOnly(()=>nuovoOrdine()), demo:()=>caricaDemo(),
+  report:()=>{tab="altro";altroView="report";render();}, licenza:()=>schedaLicenza()
 };
 const ICO = {
   carico:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>',
@@ -435,6 +501,7 @@ function viewHome(){
   const gaugeW = isFinite(fc) ? Math.min(100, fc/50*100) : 0;
   app.innerHTML = `
     <div class="hello"><div class="t">${saluto}${S.settings.locale?"":" 👋"}</div><div class="muted">${new Date().toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"})}</div></div>
+    ${!licAttiva()?`<div class="alert ${giorniProva()>0?"warn":"bad"}" data-act="licenza"><div class="ai">${giorniProva()>0?"⏳":"🔒"}</div><div><div class="b">${giorniProva()>0?`Prova gratuita del gestionale: ${giorniProva()} giorni`:"Prova gratuita finita"}</div><div class="small">${giorniProva()>0?"Magazzino, fornitori, ordini e report sono sbloccati. Tocca per la licenza.":"Attiva la licenza per magazzino, fornitori, ordini e report."}</div></div></div>`:""}
     <div class="kpis">
       <div class="kpi hero"><div class="l">Food cost medio del menu</div><div class="v">${pct(fc)}</div>
         <div class="gauge"><i style="width:${gaugeW}%"></i><b style="left:${target/50*100}%"></b></div>
@@ -499,6 +566,7 @@ function viewRicette(){
 // ================= MAGAZZINO =================
 function viewMagazzino(){
   const app = $("#app");
+  if(!isPro()){ app.innerHTML = bloccato("Il magazzino") + `<div class="card"><h2>Articoli</h2>${[...S.ingredienti].sort(byNome).map(i=>`<div class="li" data-id="${i.id}"><div class="grow"><div class="t ell">${esc(i.nome)}</div></div><div class="num">${eur(num(i.prezzo))} ${unitP(i.unita).slice(2)}</div></div>`).join("")||`<div class="muted">Nessun articolo.</div>`}</div><button class="btn fab" data-act="articolo">+ Articolo</button>`; $$(".li[data-id]").forEach(el=>el.onclick=()=>editIngrediente(ingById(el.dataset.id))); return; }
   const seg = `<div class="seg">${[["giacenze","Articoli"],["movimenti","Movimenti"],["ordini","Ordini"]].map(([k,t])=>`<button class="${magView===k?"on":""}" data-mv="${k}">${t}</button>`).join("")}</div>`;
   let body = "";
   if(magView==="giacenze"){
@@ -557,6 +625,7 @@ function viewMagazzino(){
 // ================= FORNITORI =================
 function viewFornitori(){
   const app = $("#app");
+  if(!isPro()){ app.innerHTML = bloccato("La gestione fornitori"); return; }
   const lista = [...S.fornitori].sort(byNome);
   app.innerHTML = `
     <div class="card">${lista.length? lista.map(f=>{ const n=S.ingredienti.filter(i=>i.fornitoreId===f.id).length; const acq = S.movimenti.filter(m=>m.tipo==="carico"&&m.fornitoreId===f.id&&meseDi(m.data)===meseCorr()).reduce((a,m)=>a+num(m.qta)*num(m.prezzo),0); return `
@@ -604,6 +673,7 @@ function viewAltro(){
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $("#app").innerHTML = `
     <div class="card">
+      <div class="menu-li" data-act="licenza"><div class="ic ic-o">★</div><div class="grow"><div class="b">${licAttiva()?"Licenza Pro attiva":"Versione Pro"}</div><div class="muted small">${licAttiva()?`${esc(LIC.n)} · fino al ${dataIt(LIC.e)}`:giorniProva()>0?`Prova gratuita: ${giorniProva()} giorni rimasti`:"Attiva la licenza annuale"}</div></div>${chev}</div>
       <div class="menu-li" data-go="altro:report"><div class="ic ic-g">${ICO.report}</div><div class="grow"><div class="b">Report mensile</div><div class="muted small">Food cost reale, acquisti, sprechi, inventario</div></div>${chev}</div>
       <div class="menu-li" data-go="magazzino:ordini"><div class="ic ic-o">${ICO.ordine}</div><div class="grow"><div class="b">Ordini ai fornitori</div><div class="muted small">Scorte basse e ordini via WhatsApp o email</div></div>${chev}</div>
       <div class="menu-li" data-go="altro:impostazioni"><div class="ic ic-b">${ICO.gear}</div><div class="grow"><div class="b">Impostazioni</div><div class="muted small">Nome locale, IVA, food cost obiettivo</div></div>${chev}</div>
@@ -621,6 +691,7 @@ function viewAltro(){
 function back(){ return `<button class="btn ghost sm" data-go="altro" style="margin:-4px 0 8px -8px">‹ Altro</button>`; }
 let meseReport = meseCorr();
 function viewReport(){
+  if(!isPro()){ $("#app").innerHTML = back() + bloccato("Il report mensile"); return; }
   const r = reportMese(meseReport);
   const mesi = Array.from(new Set([meseCorr(), ...S.movimenti.map(m=>meseDi(m.data)), ...Object.keys(S.ricavi)])).sort().reverse();
   const s = stato(r.fcReale);
@@ -690,7 +761,7 @@ function viewDati(){
       S = migrate(d); save(); render(); toast("Backup caricato"); }catch(x){ toast("File non valido"); } };
     r.readAsText(f);
   };
-  $("#bCsv").onclick = esportaCsv; $("#bCsv2").onclick = esportaMagazzino;
+  $("#bCsv").onclick = proOnly(esportaCsv); $("#bCsv2").onclick = proOnly(esportaMagazzino);
   $("#bDel").onclick = ()=>{ if(confirmBox("Cancellare tutti i dati del locale? Non si può annullare.")){ S = defaults(); save(); tab="home"; altroView=null; render(); toast("Dati cancellati"); } };
 }
 
@@ -1160,7 +1231,9 @@ function caricaDemo(){
 }
 
 if(NATIVE){ $("#igTop").removeAttribute("target"); }
+inizioProva();
 render();
+caricaLicenza().then(()=>render());
 if(!NATIVE && "serviceWorker" in navigator && location.protocol.startsWith("http")){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }

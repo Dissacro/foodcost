@@ -79,3 +79,14 @@ No. L'app gira tutta sul telefono. La versione web è ospitata gratis su GitHub,
 - **Link da mettere nella bio Instagram:** `https://dissacro.github.io/foodcost/?utm_source=instagram&utm_medium=bio&utm_campaign=foodcost`
 - **Link per le storie / post:** `https://dissacro.github.io/foodcost/?utm_source=instagram&utm_medium=storie&utm_campaign=foodcost`
 - Nota: i parametri servono a distinguere da dove arrivano le persone, ma per contarle serve uno strumento di statistiche. Ora l'app non ne ha (scelta privacy: zero tracciamento). Instagram mostra comunque i clic sul link della bio negli Insight del profilo.
+
+## Vendere la licenza Pro
+
+- **Gratis per sempre:** ricette (fino a 10) e calcolo del food cost.
+- **Prova gratuita:** 14 giorni di gestionale completo dal primo utilizzo.
+- **Pro (149 € all'anno per locale, prezzo modificabile):** ricette illimitate, magazzino, inventario, fornitori, ordini, report ed export.
+- Il cliente chiede la licenza dall'app (pulsante che apre i DM di @foodbeverageconsulting, parola chiave **LICENZA**).
+- Tu incassi (bonifico, PayPal, Satispay) e generi il codice con **genera-licenze.html** (cartella `app-foodcost-licenze` del progetto: aprilo con Chrome o Safari sul Mac). Ti prepara il messaggio con link di attivazione e codice, da incollare su WhatsApp o Instagram.
+- Il codice è firmato: non si può falsificare né modificare la scadenza. Funziona senza server e senza internet.
+- **Attenzione:** `genera-licenze.html` e `lic-priv.json` contengono la chiave segreta. Non pubblicarli e non inviarli a nessuno. Se li perdi non puoi più creare licenze valide per le app già installate.
+- **Store:** Apple e Google chiedono di vendere le funzioni digitali con il loro sistema di pagamento in-app (trattengono il 15%). Le licenze con codice vanno bene per la versione web e l'APK; per le versioni negli store va aggiunto l'acquisto in-app prima della pubblicazione.
