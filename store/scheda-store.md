@@ -3,7 +3,7 @@
 Testi pronti da copiare nelle console degli store.
 
 ## Dati base
-- **Nome app:** Food Cost – Margini del menu
+- **Nome app:** Food Cost – Gestionale ristoranti
 - **Nome breve (sotto l'icona):** Food Cost
 - **ID app (bundle / package):** com.foodbeverageconsulting.foodcost
 - **Categoria:** Business (Apple) · Business (Google)
@@ -16,38 +16,44 @@ Testi pronti da copiare nelle console degli store.
 - **Email di contatto:** da inserire (serve un indirizzo del brand, non personale)
 
 ## Sottotitolo (Apple, max 30 caratteri)
-Food cost e margini dei piatti
+Food cost, magazzino, ordini
 
 ## Descrizione breve (Google, max 80 caratteri)
-Calcola food cost, margine e prezzo giusto di ogni piatto del tuo menu.
+Gestionale per ristoranti: food cost, ricette, magazzino, fornitori e ordini.
 
 ## Testo promozionale (Apple, max 170 caratteri)
 Scopri in pochi secondi quali piatti ti fanno guadagnare e quali ti costano troppo. Gratis, senza account: i dati restano sul tuo telefono.
 
 ## Descrizione completa
-Quanto ti costa davvero ogni piatto che servi? Food Cost è lo strumento gratuito per ristoranti, trattorie, bar e pizzerie che vogliono tenere sotto controllo i margini del menu.
+Food Cost è il gestionale tascabile per ristoranti, trattorie, bar e pizzerie. Tiene sotto controllo costi, magazzino e fornitori, e ti dice ogni giorno dove stai perdendo margine.
 
-COME FUNZIONA
-• Inserisci gli ingredienti con il prezzo d'acquisto (al chilo, al litro o al pezzo) e la resa dopo la pulizia.
-• Crea i piatti con le grammature di una porzione e il prezzo in menu.
-• L'app calcola subito costo, food cost %, margine per porzione e il prezzo consigliato.
+RICETTE E FOOD COST
+• Schede tecniche con grammature, preparazione e allergeni.
+• Food cost %, margine per porzione e prezzo consigliato calcolati in automatico.
+• Mappa del menu: piatti da spingere, da rivedere, da far conoscere e da togliere.
 
-COSA VEDI
-• Il semaforo di ogni piatto: verde se è nel food cost obiettivo, giallo se è al limite, rosso se è critico.
-• Il food cost medio del tuo menu.
-• Quanto potresti recuperare al mese portando i piatti al food cost obiettivo.
-• La mappa del menu: i piatti da spingere, quelli da rivedere nel prezzo o nella porzione, quelli da far conoscere e quelli da togliere.
+MAGAZZINO
+• Carico merce dalla fattura o dal DDT: giacenze e prezzi si aggiornano da soli.
+• Scarico automatico degli ingredienti dalle vendite.
+• Registro degli sprechi con il loro valore in euro.
+• Inventario guidato con la differenza tra teorico e contato.
 
-PENSATA PER CHI LAVORA
+FORNITORI E ORDINI
+• Listini con storico prezzi e avviso quando un prodotto aumenta.
+• Avviso di scorta bassa e ordine pronto da inviare su WhatsApp o email.
+
+REPORT
+• Food cost reale del mese confrontato con quello teorico delle ricette.
+• Acquisti, consumi, sprechi. Stampa in PDF ed esportazione per Excel.
+
+SEMPLICE E PRIVATA
 • Funziona anche senza internet.
-• Nessun account, nessuna pubblicità, nessun abbonamento.
-• I tuoi dati restano solo sul tuo telefono. Puoi salvarne un backup o esportare la tabella per Excel.
-• IVA, food cost obiettivo e soglia critica si impostano a piacere.
+• Nessuna pubblicità. I dati restano sul tuo dispositivo.
 
-Vuoi un'analisi completa del tuo menu? Dall'app puoi richiedere una consulenza a Food & Beverage Consulting: sopralluogo, analisi di tutti i piatti e un piano con azioni concrete per aumentare il margine.
+Vuoi un'analisi completa del tuo menu? Dall'app puoi richiedere una consulenza a Food & Beverage Consulting.
 
 ## Parole chiave (Apple, max 100 caratteri)
-food cost,ristorante,menu,margine,ricette,costi,cucina,chef,bar,pizzeria,horeca,prezzi,piatti
+food cost,gestionale,ristorante,magazzino,inventario,fornitori,ricette,menu,margine,horeca,bar,cucina
 
 ## Novità di questa versione
 Prima versione.
