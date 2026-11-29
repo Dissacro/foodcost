@@ -45,7 +45,7 @@ nav button.on{color:var(--brand-2);font-weight:600}
 .small{font-size:13px}
 h2{font-size:18px;margin:4px 0 12px}
 h3{font-size:16px;margin:0 0 6px}
-.btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;background:var(--brand-2);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn{appearance:none;border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;background:var(--brand-2);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center}
 .btn.sec{background:transparent;color:var(--brand-2);border:1.5px solid var(--brand-2)}
 .btn.ghost{background:transparent;color:var(--muted);padding:8px 10px}
 .btn.danger{background:transparent;color:var(--bad);border:1.5px solid var(--bad)}
@@ -92,13 +92,20 @@ input:focus,select:focus{outline:2px solid var(--brand-2);outline-offset:0}
 .chip.on{background:var(--brand-2);color:#fff;border-color:var(--brand-2)}
 ol.steps{padding-left:20px;margin:6px 0}
 ol.steps li{margin:4px 0}
+.ig-top{color:#fff;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.12)}
+.ig-top svg{width:24px;height:24px}
+.share-box .btns .btn{flex:1 1 140px}
 .fab{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 78px);z-index:7;border-radius:999px;padding:14px 18px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 </style>
 </head>
 <body>
 <header>
-  <div class="brand">Food &amp; Beverage Consulting</div>
-  <h1 id="title">Food Cost</h1>
+  <div class="row between">
+    <div><div class="brand">Food &amp; Beverage Consulting</div><h1 id="title">Food Cost</h1></div>
+    <a id="igTop" class="ig-top" href="https://www.instagram.com/foodbeverageconsulting/" target="_blank" rel="noopener" aria-label="Seguici su Instagram">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+    </a>
+  </div>
 </header>
 <main id="app"></main>
 
@@ -118,6 +125,10 @@ ol.steps li{margin:4px 0}
 "use strict";
 const IG_USER = "foodbeverageconsulting";
 const IG_DM = "https://ig.me/m/" + IG_USER;
+const IG_PROFILE = "https://www.instagram.com/" + IG_USER + "/";
+const APP_URL = "https://dissacro.github.io/foodcost/";
+const SHARE_URL = APP_URL + "?ref=condividi";
+const SHARE_TXT = "Uso Food Cost per calcolare food cost e margini dei piatti del menu. È gratis, provala:";
 const KEY = "fbc-foodcost-v1";
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
@@ -203,7 +214,7 @@ function viewPiatti(){
       <p>Inserisci gli ingredienti con il loro prezzo d'acquisto, poi crea i piatti con le grammature. L'app calcola subito food cost, margine e il prezzo giusto.</p>
       <p class="muted small">I dati restano solo su questo telefono. Nessun account, nessun abbonamento.</p>
       <div class="btns"><button class="btn" id="addP">+ Nuovo piatto</button><button class="btn sec" id="demo">Prova con un esempio</button></div></div>
-      ${ctaCard()}`;
+      ${ctaCard()}${shareCard()}`;
     $("#addP").onclick = ()=>editPiatto();
     $("#demo").onclick = caricaDemo;
     bindCta(); return;
@@ -291,7 +302,7 @@ function viewAnalisi(){
         ${me.rows.filter(x=>x.q===q).map(x=>`<div class="small">• ${esc(x.p.nome)}</div>`).join("")||`<div class="muted small">Nessuno</div>`}</div>`).join("")}</div>`
       :`<p class="muted">Inserisci quante porzioni vendi al mese in almeno due piatti per vedere quali spingere, quali rivedere e quali togliere.</p>`}
     </div>
-    ${ctaCard()}`;
+    ${ctaCard()}${shareCard()}`;
   bindCta();
 }
 
@@ -327,8 +338,8 @@ function viewInfo(){
       <div style="margin-top:14px"><button class="btn danger block" id="bDel">Cancella tutti i dati</button></div>
     </div>
 
-    ${ctaCard()}
-    <p class="muted small" style="text-align:center">Food Cost · Food &amp; Beverage Consulting · v1.0<br>Strumento gratuito. I calcoli sono indicativi.<br><a href="privacy.html" style="color:inherit">Privacy</a></p>`;
+    ${ctaCard()}${shareCard()}
+    <p class="muted small" style="text-align:center">Food Cost · Food &amp; Beverage Consulting · v1.1<br>Strumento gratuito. I calcoli sono indicativi.<br><a href="privacy.html" style="color:inherit">Privacy</a></p>`;
   if($("#inst")) $("#inst").onclick = async()=>{ deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null; render(); };
   $("#sSave").onclick = ()=>{
     st.locale = $("#sLoc").value.trim();
@@ -357,7 +368,19 @@ function ctaCard(){
     <a class="btn cta block" href="${IG_DM}" ${NATIVE?"":'target="_blank" rel="noopener"'} data-cta>Richiedi la consulenza</a>
     <p class="small" style="margin:8px 0 0;text-align:center">Scrivici <b>MENU</b> su Instagram @${IG_USER}</p></div>`;
 }
-function bindCta(){}
+function shareCard(){
+  return `<div class="card share-box"><h3>Ti è utile? Passala a un collega</h3>
+    <p class="muted small" style="margin:4px 0 12px">Seguici su Instagram per consigli su menu, prezzi e margini.</p>
+    <div class="btns"><a class="btn sec" href="${IG_PROFILE}" ${NATIVE?"":'target="_blank" rel="noopener"'}>Seguici su Instagram</a><button class="btn sec" data-share>Condividi l'app</button></div></div>`;
+}
+async function condividi(){
+  try{
+    if(NATIVE){ const C=window.Capacitor; const sh=C.Plugins.Share||C.registerPlugin("Share"); await sh.share({title:"Food Cost", text:SHARE_TXT, url:SHARE_URL, dialogTitle:"Condividi Food Cost"}); return; }
+    if(navigator.share){ await navigator.share({title:"Food Cost", text:SHARE_TXT, url:SHARE_URL}); return; }
+    await navigator.clipboard.writeText(SHARE_TXT+" "+SHARE_URL); toast("Link copiato: incollalo dove vuoi");
+  }catch(e){ if(!/abort|cancel/i.test(String(e&&(e.name+e.message)))) toast("Condivisione non riuscita"); }
+}
+function bindCta(){ document.querySelectorAll("[data-share]").forEach(b=>b.onclick=condividi); }
 
 // ---------- Form piatto ----------
 function openSheet(html){ $("#sheet").innerHTML = html; $("#sheet").classList.add("on"); $("#sheetBg").classList.add("on"); $("#sheet").scrollTop=0; }
@@ -513,6 +536,7 @@ function caricaDemo(){
   save(); render(); toast("Esempio caricato: modificalo o cancellalo da Altro");
 }
 
+if(NATIVE){ const t=$("#igTop"); t.removeAttribute("target"); }
 render();
 if(!NATIVE && "serviceWorker" in navigator && location.protocol.startsWith("http")){
   window.addEventListener("load", ()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

@@ -70,3 +70,12 @@ Le modifiche si fanno in `www/`. Su GitHub la versione web si aggiorna da sola. 
 ## Dipende da Claude?
 
 No. L'app gira tutta sul telefono. La versione web è ospitata gratis su GitHub, nel tuo account. Le versioni store sono tue, sui tuoi account Apple e Google. Claude serve solo per modificarla.
+
+## Collegamento con Instagram
+
+- In alto a destra nell'app c'è l'icona Instagram che apre il profilo @foodbeverageconsulting.
+- In ogni schermata principale ci sono "Richiedi la consulenza" (apre i DM) e "Seguici su Instagram" / "Condividi l'app".
+- "Condividi l'app" manda il link `https://dissacro.github.io/foodcost/?ref=condividi` su WhatsApp, Instagram, email.
+- **Link da mettere nella bio Instagram:** `https://dissacro.github.io/foodcost/?utm_source=instagram&utm_medium=bio&utm_campaign=foodcost`
+- **Link per le storie / post:** `https://dissacro.github.io/foodcost/?utm_source=instagram&utm_medium=storie&utm_campaign=foodcost`
+- Nota: i parametri servono a distinguere da dove arrivano le persone, ma per contarle serve uno strumento di statistiche. Ora l'app non ne ha (scelta privacy: zero tracciamento). Instagram mostra comunque i clic sul link della bio negli Insight del profilo.
