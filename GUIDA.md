@@ -1,0 +1,71 @@
+# Food Cost – guida per provarla e pubblicarla
+
+App gratuita di Food & Beverage Consulting per calcolare food cost, margini e prezzo giusto dei piatti. Funziona offline, senza account e senza server: i dati restano sul telefono di chi la usa.
+
+## Cosa c'è in questa cartella
+
+| Cartella | Cosa contiene |
+|---|---|
+| `www/` | L'app vera e propria (una pagina web). È la stessa per web, iPhone e Android. |
+| `android/` | Progetto Android, pronto per Google Play. |
+| `ios/` | Progetto iPhone, pronto per Xcode e App Store. |
+| `store/` | Icone, screenshot, immagine in evidenza e testi della scheda (`scheda-store.md`). |
+| `.github/workflows/` | Automazioni GitHub: pubblicano la versione web e costruiscono l'app Android a ogni modifica. |
+
+## 1. Provarla subito (versione web)
+
+Indirizzo: **https://dissacro.github.io/foodcost/** (attivo dopo il passo 2).
+
+- **iPhone:** apri il link con Safari → Condividi → "Aggiungi alla schermata Home".
+- **Android:** apri il link con Chrome → menu ⋮ → "Installa app".
+
+Dopo l'installazione ha la sua icona, si apre a tutto schermo e funziona anche senza internet. Questa versione si può già dare ai clienti, senza aspettare gli store.
+
+## 2. Repository GitHub (una volta sola, 2 minuti)
+
+1. Vai su https://github.com/new
+2. Nome: `foodcost` · Visibilità: **Public** (GitHub Pages gratis richiede un repo pubblico) · niente README.
+3. Crea il repository e avvisa Claude: carica i file, attiva la pagina web e la build Android.
+
+## 3. Provare l'app Android vera (senza Google Play)
+
+Ogni volta che il codice cambia, GitHub costruisce un file `.apk` di prova:
+GitHub → repo `foodcost` → **Actions** → "Build Android" → ultima esecuzione → in fondo, **foodcost-android-prova-apk**. Scaricalo sul telefono Android e aprilo (Android chiede di permettere l'installazione da fonti sconosciute).
+
+## 4. Google Play (25 $ una tantum)
+
+Cose che puoi fare solo tu:
+1. Crea l'account sviluppatore: https://play.google.com/console/signup (25 $, documento d'identità). Come nome sviluppatore usa "Food & Beverage Consulting".
+2. **Attenzione:** per gli account personali nuovi Google chiede un **test chiuso con almeno 12 tester per 14 giorni** prima di poter pubblicare. Servono 12 persone con Android (clienti, amici, colleghi) che installino l'app di test. Con un account "organizzazione" (serve partita IVA e numero D-U-N-S) questo obbligo non c'è.
+3. Crea l'app: nome "Food Cost – Margini del menu", lingua italiano, App, Gratis.
+4. Carica il file `.aab` firmato: GitHub → Actions → "Build Android" → **foodcost-google-play-aab**. La chiave di firma è già configurata da Claude (copia di sicurezza nella cartella `firma-android` del progetto: **non perderla e non condividerla**).
+5. Compila la scheda con i testi di `store/scheda-store.md` e le immagini di `store/`.
+6. Invia in revisione (di solito 1–7 giorni).
+
+## 5. App Store (99 $ l'anno)
+
+Cose che puoi fare solo tu:
+1. Iscriviti all'Apple Developer Program: https://developer.apple.com/programs/enroll/ (99 $/anno, con il tuo Apple ID e verifica identità; approvazione in 1–2 giorni).
+2. Sul MacBook installa **Xcode** (gratis, App Store del Mac, circa 15 GB) e **Node.js** (https://nodejs.org, versione LTS, installer .pkg: non serve Homebrew).
+3. Scarica il repository `foodcost` con GitHub Desktop.
+4. Apri il Terminale nella cartella e lancia:
+   ```
+   npm install
+   npx cap sync ios
+   npx cap open ios
+   ```
+5. In Xcode: seleziona il progetto "App" → **Signing & Capabilities** → Team: il tuo account sviluppatore.
+6. Menu **Product → Archive**, poi **Distribute App → App Store Connect → Upload**.
+7. Su https://appstoreconnect.apple.com crea l'app (ID `com.foodbeverageconsulting.foodcost`), compila la scheda con `store/scheda-store.md`, carica gli screenshot di `store/screenshots/iphone/` e invia in revisione (1–3 giorni).
+
+Claude può guidarti passo passo mentre lo fai.
+
+**Rischio da conoscere:** Apple a volte rifiuta app considerate "troppo semplici" (regola 4.2). Questa ha funzioni reali, lavora offline e non è un sito impacchettato, quindi ha buone probabilità. Se la rifiutassero, si aggiungono funzioni (es. foto del piatto, PDF del report) e si ripresenta.
+
+## Aggiornare l'app
+
+Le modifiche si fanno in `www/`. Su GitHub la versione web si aggiorna da sola. Per gli store: aumenta il numero di versione (Android: `versionCode` in `android/app/build.gradle`; iPhone: "Version" in Xcode), ricostruisci e ricarica.
+
+## Dipende da Claude?
+
+No. L'app gira tutta sul telefono. La versione web è ospitata gratis su GitHub, nel tuo account. Le versioni store sono tue, sui tuoi account Apple e Google. Claude serve solo per modificarla.

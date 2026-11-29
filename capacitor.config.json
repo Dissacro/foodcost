@@ -1,0 +1,8 @@
+{
+  "appId": "com.foodbeverageconsulting.foodcost",
+  "appName": "Food Cost",
+  "webDir": "www",
+  "backgroundColor": "#f6f3ec",
+  "ios": { "contentInset": "never" },
+  "android": { "allowMixedContent": false }
+}
