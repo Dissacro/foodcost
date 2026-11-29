@@ -3,17 +3,19 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -33,6 +35,18 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew bundleRelease
+      - name: Rinomina APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk FoodCost-prova.apk
+      - name: Pubblica l'APK di prova (link pubblico)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prova-android
+          name: Food Cost – versione di prova Android
+          prerelease: true
+          make_latest: false
+          body: "APK di prova: scaricalo sul telefono Android e aprilo per installarlo. Si aggiorna a ogni modifica."
+          files: FoodCost-prova.apk
       - uses: actions/upload-artifact@v4
         with:
           name: foodcost-android-prova-apk

@@ -29,8 +29,9 @@ Dopo l'installazione ha la sua icona, si apre a tutto schermo e funziona anche s
 
 ## 3. Provare l'app Android vera (senza Google Play)
 
-Ogni volta che il codice cambia, GitHub costruisce un file `.apk` di prova:
-GitHub → repo `foodcost` → **Actions** → "Build Android" → ultima esecuzione → in fondo, **foodcost-android-prova-apk**. Scaricalo sul telefono Android e aprilo (Android chiede di permettere l'installazione da fonti sconosciute).
+Ogni volta che il codice cambia, GitHub costruisce un file `.apk` di prova e lo pubblica qui:
+**https://github.com/Dissacro/foodcost/releases/tag/prova-android** → tocca `FoodCost-prova.apk`.
+Aprilo dal telefono Android e installalo (Android chiede di permettere l'installazione da fonti sconosciute). Il link si può girare anche ai tester.
 
 ## 4. Google Play (25 $ una tantum)
 
@@ -38,7 +39,7 @@ Cose che puoi fare solo tu:
 1. Crea l'account sviluppatore: https://play.google.com/console/signup (25 $, documento d'identità). Come nome sviluppatore usa "Food & Beverage Consulting".
 2. **Attenzione:** per gli account personali nuovi Google chiede un **test chiuso con almeno 12 tester per 14 giorni** prima di poter pubblicare. Servono 12 persone con Android (clienti, amici, colleghi) che installino l'app di test. Con un account "organizzazione" (serve partita IVA e numero D-U-N-S) questo obbligo non c'è.
 3. Crea l'app: nome "Food Cost – Margini del menu", lingua italiano, App, Gratis.
-4. Carica il file `.aab` firmato: GitHub → Actions → "Build Android" → **foodcost-google-play-aab**. La chiave di firma è già configurata da Claude (copia di sicurezza nella cartella `firma-android` del progetto: **non perderla e non condividerla**).
+4. Carica il file `.aab` firmato: GitHub → Actions → "Build Android" → **foodcost-google-play-aab**. Prima vanno inseriti una volta i dati della chiave di firma in GitHub → Settings → Secrets and variables → Actions (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`): Claude ti guida. La chiave è nella cartella `firma-android` del progetto: **non perderla e non condividerla**.
 5. Compila la scheda con i testi di `store/scheda-store.md` e le immagini di `store/`.
 6. Invia in revisione (di solito 1–7 giorni).
 
