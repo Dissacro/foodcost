@@ -1,7 +1,7 @@
 {
   "name": "Food Cost – Food & Beverage Consulting",
   "short_name": "Food Cost",
-  "description": "Calcola food cost e margini dei piatti del tuo menu.",
+  "description": "Gestionale per ristoranti: food cost, ricette, magazzino, fornitori e ordini.",
   "lang": "it",
   "start_url": "./",
   "scope": "./",
