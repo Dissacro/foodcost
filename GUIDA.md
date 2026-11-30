@@ -65,12 +65,13 @@ Claude può guidarti passo passo mentre lo fai.
 
 ## Carico merce dalla foto della bolla
 
-- Nella home o nel Magazzino tocca **Bolla**, fotografa il DDT o la fattura (oppure scegli una foto già scattata).
-- L'app legge fornitore, data, numero del documento, articoli, quantità e prezzi, e li abbina agli articoli già presenti in magazzino.
-- Si apre la schermata di controllo: ogni riga mostra il testo letto, così si corregge al volo. Gli articoli e il fornitore non ancora presenti si creano con un tocco ("+ Crea …").
-- Toccando **Registra** giacenze e prezzi si aggiornano, e gli aumenti di prezzo vengono segnalati.
-- La lettura avviene **sul telefono**, anche senza internet: nessuna foto viene inviata a server. La prima volta può servire qualche secondo in più.
-- Per risultati migliori: foto dritta, ben illuminata, inquadrando la tabella degli articoli. È una funzione della versione Pro (inclusa nella prova di 14 giorni).
+- Nella home o nel Magazzino tocca **Bolla**, poi **Scatta una foto** oppure **Scegli una foto già fatta**.
+- L'app legge sul telefono, senza server e anche senza internet: fornitore, **partita IVA**, data e numero del DDT, articoli, quantità, unità e prezzi. Se la bolla riporta solo l'importo della riga, il prezzo unitario è importo ÷ quantità (già al netto degli sconti).
+- **Fornitore = partita IVA.** Se la P.IVA letta è già in archivio, la bolla va a quel fornitore anche se il nome è scritto in modo diverso. Non si possono avere due fornitori con lo stesso nome o la stessa P.IVA. All'apertura l'app unisce da sola i doppioni già presenti, con tutti i loro articoli, carichi e ordini.
+- In **Altro → Impostazioni** inserisci la **partita IVA del locale**, così l'app non la scambia per quella del fornitore.
+- Nella schermata di controllo vedi per ogni articolo la giacenza prima → dopo e il valore caricato. Puoi correggere quantità, prezzi, nomi e unità dei nuovi articoli. Se l'unità della bolla (es. cartoni) è diversa da quella dell'articolo, compare un avviso.
+- Toccando **Registra carico** giacenze, prezzi e valore del magazzino si aggiornano.
+- Per risultati migliori: foto dritta, ben illuminata, con la tabella degli articoli tutta visibile. È una funzione Pro (inclusa nella prova di 14 giorni).
 
 ## Aggiornare l'app
 

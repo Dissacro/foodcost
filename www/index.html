@@ -209,7 +209,7 @@ const APP_URL = "https://dissacro.github.io/foodcost/";
 const SHARE_URL = APP_URL + "?ref=condividi";
 const SHARE_TXT = "Uso Food Cost per tenere sotto controllo food cost, magazzino e fornitori del locale. Provala:";
 const KEY = "fbc-foodcost-v1";
-const VERSION = "2.2";
+const VERSION = "2.3";
 const LIC_KEY = {"kty": "EC", "crv": "P-256", "x": "xmCKf_ZEL4_Vznobjkc_n4DzfCmp5kTDU0sIXkjV_s8", "y": "AmwgOR06c9lqOui2Bp9CNJpShJ0PTWV5m01MtLC1rN0"};
 const LIC_STORE = "fbc-foodcost-licenza", TRIAL_STORE = "fbc-foodcost-prova";
 const TRIAL_DAYS = 14, FREE_RICETTE = 10;
@@ -232,8 +232,40 @@ function migrate(d){
   ["ingredienti","piatti","fornitori","movimenti","ordini"].forEach(k=>{ if(!Array.isArray(o[k])) o[k]=[]; });
   if(typeof o.ricavi!=="object"||!o.ricavi) o.ricavi={};
   o.ingredienti.forEach(i=>{ if(!Array.isArray(i.storico)) i.storico = i.prezzo? [{data:oggi(), prezzo:num(i.prezzo)}] : []; if(i.scortaMin==null) i.scortaMin=""; });
+  o.fornitori.forEach(f=>{ if(f.piva==null) f.piva=""; });
+  window.__fornUniti = unisciFornitori(o);
   o.v = 2;
   return o;
+}
+// ================= Fornitori: partita IVA e doppioni =================
+function pivaPulita(v){ return String(v||"").toUpperCase().replace(/\s/g,"").replace(/^IT/,"").replace(/\D/g,""); }
+function pivaValida(v){ const p=pivaPulita(v); if(!/^\d{11}$/.test(p) || /^0+$/.test(p)) return false; let t=0; for(let k=0;k<10;k++){ let c=+p[k]; if(k%2){ c*=2; if(c>9) c-=9; } t+=c; } return (10-t%10)%10 === +p[10]; }
+function chiaveNome(n){ return String(n||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ")
+  .replace(/\b(s ?r ?l ?s?|s ?p ?a|s ?n ?c|s ?a ?s|s ?s|unipersonale|societa|soc|coop|cooperativa|ditta|di|e|c|ed|del|della|dei|f ?lli|fratelli)\b/g," ").replace(/\s+/g," ").trim(); }
+function stessoFornitore(a, b){ // a, b: {nome, piva}
+  const pa=pivaPulita(a.piva), pb=pivaPulita(b.piva);
+  if(pa && pb) return pa===pb || chiaveNome(a.nome)===chiaveNome(b.nome);
+  return !!chiaveNome(a.nome) && chiaveNome(a.nome)===chiaveNome(b.nome);
+}
+function trovaFornitore(piva, nome, escludiId){
+  const p = pivaPulita(piva);
+  if(p){ const f = S.fornitori.find(f=>f.id!==escludiId && pivaPulita(f.piva)===p); if(f) return f; }
+  const k = chiaveNome(nome); if(!k) return null;
+  return S.fornitori.find(f=>f.id!==escludiId && chiaveNome(f.nome)===k) || null;
+}
+function unisciFornitori(o){ // stessi P.IVA o stesso nome: un solo fornitore con tutti i suoi articoli, carichi e ordini
+  let n = 0; const tenuti = [];
+  for(const f of o.fornitori){
+    const g = tenuti.find(t=>stessoFornitore(t,f));
+    if(!g){ tenuti.push(f); continue; }
+    ["piva","tel","email","giorni"].forEach(c=>{ if(!g[c] && f[c]) g[c]=f[c]; });
+    if(f.note && f.note!==g.note) g.note = [g.note, f.note].filter(Boolean).join("\n");
+    o.ingredienti.forEach(i=>{ if(i.fornitoreId===f.id) i.fornitoreId=g.id; });
+    o.movimenti.forEach(m=>{ if(m.fornitoreId===f.id) m.fornitoreId=g.id; });
+    o.ordini.forEach(x=>{ if(x.fornitoreId===f.id) x.fornitoreId=g.id; });
+    n++;
+  }
+  o.fornitori = tenuti; return n;
 }
 function save(){ if(!Store.save(S)) toast("Impossibile salvare: memoria piena o bloccata"); }
 const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3);
@@ -633,7 +665,7 @@ function viewFornitori(){
   app.innerHTML = `
     <div class="card">${lista.length? lista.map(f=>{ const n=S.ingredienti.filter(i=>i.fornitoreId===f.id).length; const acq = S.movimenti.filter(m=>m.tipo==="carico"&&m.fornitoreId===f.id&&meseDi(m.data)===meseCorr()).reduce((a,m)=>a+num(m.qta)*num(m.prezzo),0); return `
       <div class="li" data-id="${f.id}"><div class="av">${iniziali(f.nome)}</div>
-        <div class="grow"><div class="t ell">${esc(f.nome)}</div><div class="muted small ell">${n} articoli${f.giorni?` · consegna ${esc(f.giorni)}`:""}</div></div>
+        <div class="grow"><div class="t ell">${esc(f.nome)}</div><div class="muted small ell">${n} articoli${f.piva?` · P.IVA ${esc(f.piva)}`:""}${f.giorni?` · consegna ${esc(f.giorni)}`:""}</div></div>
         <div class="num"><div class="b">${eur0(acq)}</div><div class="muted xs">questo mese</div></div></div>`;}).join("")
     : `<div class="empty"><div class="ico">🚚</div><div class="b">Nessun fornitore</div>Aggiungi i fornitori per collegare listini, fatture e ordini.</div>`}</div>
     <button class="btn fab" data-act="fornitore">+ Fornitore</button>`;
@@ -651,6 +683,7 @@ function schedaFornitore(f){
       ${f.email?`<a class="btn sm soft" href="mailto:${esc(f.email)}">Email</a>`:""}
       <button class="btn sm sec" id="fEdit">Modifica</button>
     </div>
+    <p class="small muted" style="margin:0 0 8px">${f.piva?`P.IVA ${esc(f.piva)}`:"Partita IVA non inserita"}</p>
     ${f.note?`<p class="small">${esc(f.note)}</p>`:""}
     <div class="kpis"><div class="kpi"><div class="v">${arts.length}</div><div class="l">Articoli in listino</div></div><div class="kpi"><div class="v">${eur0(tot)}</div><div class="l">Acquisti totali</div></div></div>
     <h3>Listino</h3>
@@ -740,9 +773,11 @@ function viewImpostazioni(){
         <div><label>Food cost obiettivo %</label><input id="sTar" inputmode="decimal" value="${fmtIn(st.target)}"></div>
       </div>
       <label>Soglia piatto critico %</label><input id="sCri" inputmode="decimal" value="${fmtIn(st.critico)}">
+      <label>Partita IVA del locale</label><input id="sPiva" inputmode="numeric" value="${esc(st.piva||"")}" placeholder="Serve a non confonderla con quella del fornitore sulle bolle">
       <div style="margin-top:14px"><button class="btn block" id="sSave">Salva</button></div></div>`;
   $("#sSave").onclick = ()=>{
     st.locale = $("#sLoc").value.trim(); st.iva = num($("#sIva").value); st.target = num($("#sTar").value)||30; st.critico = Math.max(st.target, num($("#sCri").value)||35);
+    const pv = pivaPulita($("#sPiva").value); if(pv && !pivaValida(pv)){ toast("Partita IVA del locale non valida"); return; } st.piva = pv;
     save(); altroView=null; render(); toast("Impostazioni salvate");
   };
 }
@@ -927,10 +962,11 @@ function editIngrediente(i, onSaved, onCancel, draft){
 // ================= Form fornitore =================
 function editFornitore(f, onSaved, onCancel){
   const nuovo = !f;
-  const d = f ? Object.assign({}, f) : {id:uid(), nome:"", tel:"", email:"", giorni:"", note:""};
+  const d = f ? Object.assign({}, f) : {id:uid(), nome:"", piva:"", tel:"", email:"", giorni:"", note:""};
   openSheet(`
     <div class="sheet-h"><h2>${nuovo?"Nuovo fornitore":"Modifica fornitore"}</h2><button class="btn ghost" id="fCl">Chiudi</button></div>
     <label>Nome</label><input id="fNome" value="${esc(d.nome)}" placeholder="Es. Ortofrutta Rossi">
+    <label>Partita IVA</label><input id="fPiva" inputmode="numeric" value="${esc(d.piva||"")}" placeholder="11 cifre: identifica il fornitore in modo unico">
     <div class="grid2">
       <div><label>Telefono / WhatsApp</label><input id="fTel" inputmode="tel" value="${esc(d.tel)}" placeholder="+39 …"></div>
       <div><label>Email</label><input id="fMail" inputmode="email" value="${esc(d.email)}"></div>
@@ -945,6 +981,10 @@ function editFornitore(f, onSaved, onCancel){
   $("#ok").onclick = ()=>{
     d.nome=$("#fNome").value.trim(); d.tel=$("#fTel").value.trim(); d.email=$("#fMail").value.trim(); d.giorni=$("#fGg").value.trim(); d.note=$("#fNote").value.trim();
     if(!d.nome){ toast("Scrivi il nome"); return; }
+    d.piva = pivaPulita($("#fPiva").value);
+    if(d.piva && !pivaValida(d.piva)){ toast("Partita IVA non valida: controlla le 11 cifre"); return; }
+    const dup = trovaFornitore(d.piva, d.nome, d.id);
+    if(dup){ toast(d.piva && pivaPulita(dup.piva)===d.piva ? `Questa partita IVA è già di «${dup.nome}»` : `Esiste già un fornitore «${dup.nome}»`); return; }
     const ix=S.fornitori.findIndex(x=>x.id===d.id); if(ix>=0) S.fornitori[ix]=d; else S.fornitori.push(d);
     save(); toast("Fornitore salvato");
     if(onSaved) onSaved(d); else { closeSheet(); render(); }
@@ -991,64 +1031,138 @@ function somiglia(a, b){ // quota di parole dell'articolo b trovate in a
   let hit=0; B.forEach(w=>{ if(A.some(x=>x===w || (w.length>=5 && (x.startsWith(w.slice(0,5))||w.startsWith(x.slice(0,5)))))) hit++; });
   return hit/B.length;
 }
+function punteggioArt(desc, nome){ // tutte le parole dell'articolo nella descrizione, oppure forte somiglianza
+  const A = tok(desc), B = tok(nome); if(!A.length||!B.length) return 0;
+  const hit = Math.round(somiglia(desc,nome)*B.length), dice = 2*hit/(A.length+B.length);
+  return hit===B.length ? 1+dice : (dice>=0.66 ? dice : 0);
+}
 function trovaArticolo(desc){
   let best=null, bs=0;
-  S.ingredienti.forEach(i=>{ const sc=somiglia(desc,i.nome); if(sc>bs){bs=sc;best=i;} });
-  return bs>=0.5 ? best : null;
+  S.ingredienti.forEach(i=>{ const sc=punteggioArt(desc,i.nome); if(sc>bs){bs=sc;best=i;} });
+  return bs>0 ? best : null;
+}
+const unitaDaUm = um => /^(lt|l|it|1t|litri|ml)$/i.test(um)?"l" : /^(pz|pezzi|nr|n|ea|bt|bott)$/i.test(um)?"pz" : /^(cf|conf|ct|cartone|cartoni|crt|pk|pack)$/i.test(um)?"conf" : /^(kg|kgs|kilo|kt|gr|g)$/i.test(um)?"kg" : "";
+function pivaNelTesto(righe){ // tutte le P.IVA valide, in ordine; quelle vicine a "destinatario/cliente/spett." vanno in fondo
+  const fix = t => t.replace(/[Oo]/g,"0").replace(/[Il|]/g,"1").replace(/S/g,"5").replace(/B/g,"8");
+  const trovate = [];
+  righe.forEach((l,ix)=>{
+    const cand = (l.match(/(?:IT)?[\dOoIlSB]{11}\b/g)||[]).map(t=>pivaPulita(fix(t.replace(/^IT/,""))));
+    const dest = /(spett|destinat|cliente|consegna a|intestat)/i.test(l + " " + (righe[ix-1]||""));
+    cand.forEach(p=>{ if(pivaValida(p) && !trovate.some(x=>x.p===p) && p!==pivaPulita(S.settings.piva)) trovate.push({p, dest}); });
+  });
+  return trovate.filter(x=>!x.dest).concat(trovate.filter(x=>x.dest)).map(x=>x.p);
 }
 const NUMRE = /^-?\d{1,3}(?:\.\d{3})*,\d+$|^-?\d+(?:[.,]\d+)?$/;
 const toNum = t => { t=t.replace(/[€%]/g,""); if(/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) t=t.replace(/\./g,""); return parseFloat(t.replace(",", ".")); };
-const SALTA = /@|\b(totale|tot\.|imponibil|iva\b|i\.v\.a|sconto|trasporto|pagament|p\.?\s?iva|partita|codice fisc|c\.f\.|tel\b|fax\b|cap\b|via\b|v\.le|piazza|corso\b|www|pagina|causale|porto\b|colli\b|peso\b|vettore|destinat|spett|firma|iban|banca|aspetto|data\b|ddt\b|d\.d\.t|documento|cliente|fornitore|riepilogo|scadenz|contributo|cauzione|bancal)/i;
-const UNITA = /\b(kg|kgs|kilo|gr|g|lt|l|litri|ml|pz|pezzi|nr|n|cf|conf|ct|cartone|crt|bt|bott)\b\.?/i;
+const SALTA = /@|\b(totale|tot\.|imponibil|iva\b|i\.v\.a|sconto|trasporto|pagament|p\.?\s?iva|partita|codice|c\.f\.|tel\b|fax\b|cap\b|via\b|viale|v\.le|vicolo|strada|largo|loc\.|localit|piazza|corso\b|www|pagina|pag\.|causale|porto\b|colli\b|peso\b|vettore|destinat|spett|firma|iban|banca|aspetto|data\b|ddt\b|d\.d\.t|documento|cliente|fornitore|riepilogo|scadenz|contributo|cauzione|bancal|listino|condizioni|promo\b|intrastat|composizione|cartoni|cantoni|sfusi|capitale|reg\.? ?imp|agente|resa\b|deposito|valuta|pallet|pec\b|legalmail|rimessa|riferimento|ordine|descrizione|quantit|prezzo|importo)/i;
+const UM_RE = "kg|kgs|kilo|kt|gr|g|lt|l|it|1t|litri|ml|pz|pezzi|nr|n|ea|cf|conf|ct|cartone|cartoni|crt|pk|pack|bt|bott";
+const UNITA = new RegExp("\\b("+UM_RE+")\\b\\.?","i");
+const SOLO_UM = new RegExp("^("+UM_RE+")\\.?$","i");
+const unitaApp = um => /^(lt|l|it|1t|litri|ml)$/i.test(um)?"l" : /^(kg|kgs|kilo|kt|gr|g)$/i.test(um)?"kg" : "pz";
+const colonne = l => colonnePos(l).map(c=>c.t);
+function colonnePos(l){ const out=[]; const re=/\S+(?: \S+)*/g; let m; while((m=re.exec(l))) out.push({t:m[0], x:m.index}); return out; } // blocchi separati da 2+ spazi
+const leggiData = t => { const m=String(t).match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/); if(!m) return ""; let [_,g,mm,y]=m; y = y.length===2? "20"+y : y; return (+mm>=1&&+mm<=12&&+g>=1&&+g<=31&&+y>=2000&&+y<=2100) ? `${y}-${String(mm).padStart(2,"0")}-${String(g).padStart(2,"0")}` : ""; };
+function sottoEtichetta(raw, etichetta, valido){ // tabelle d'intestazione: etichetta su una riga, valore sotto
+  valido = valido || (v=>/\d/.test(v));
+  for(let i=0;i<raw.length-1;i++){
+    const h = colonnePos(raw[i]); const k = h.findIndex(c=>etichetta.test(c.t)); if(k<0) continue;
+    for(const j of [i+1,i+2]){
+      const v = colonnePos(raw[j]||""); if(!v.length) continue;
+      const vicino = v.slice().sort((a,b)=>Math.abs(a.x-h[k].x)-Math.abs(b.x-h[k].x))[0]; // stessa colonna
+      if(vicino && Math.abs(vicino.x-h[k].x)<25 && valido(vicino.t)) return vicino.t;
+      const x = v.length-(h.length-k); if(x>=0 && valido(v[x].t)) return v[x].t; // allineati da destra
+    }
+  }
+  return "";
+}
 function analizzaBolla(text){
-  const righe = text.split(/\r?\n/).map(l=>l.replace(/[|_]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
-  const out = {data:"", doc:"", fornitoreId:"", fornitoreNuovo:"", righe:[]};
-  // data
-  for(const l of righe){ const m=l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/); if(m){ let [_,g,mm,y]=m; y = y.length===2? "20"+y : y; if(+mm>=1&&+mm<=12&&+g>=1&&+g<=31&&+y>=2000&&+y<=2100){ out.data = `${y}-${String(mm).padStart(2,"0")}-${String(g).padStart(2,"0")}`; break; } } }
-  // numero documento
-  for(const l of righe){ if(/(d\.?d\.?t|bolla|document|fattura|doc\.)/i.test(l)){ const m=l.match(/(?:n[°º.ro]*|num(?:ero)?)\s*[:.]?\s*([A-Z]{0,3}[\-\/]?\d[\w\/\-]*)/i); if(m){ out.doc = (/fattura/i.test(l)?"FT ":"DDT ")+m[1]; break; } } }
-  // fornitore: uno già noto nelle prime righe, altrimenti la prima riga "da intestazione"
+  const raw = text.split(/\r?\n/).map(l=>l.replace(/[|_]/g," ").replace(/\s+$/,"")).filter(l=>l.trim());
+  const righe = raw.map(l=>l.replace(/\s+/g," ").trim());
+  const out = {data:"", doc:"", fornitoreId:"", fornitoreNuovo:"", piva:"", righe:[]};
+  // numero e data: "DDT n. 552 del 28/11/2026" sulla stessa riga, oppure tabella etichetta/valore
+  for(const l of righe){ if(/(d\.?d\.?t|bolla|document|fattura|doc\.)/i.test(l)){ const m=l.match(/(?:\bn[°º.r]*|num(?:ero)?)\s*[:.]?\s*([A-Z]{0,3}[\-\/]?\d[\w\/\-]*)/i); if(m){ out.doc = (/fattura/i.test(l)?"FT ":"DDT ")+m[1]; out.data = leggiData(l); break; } } }
+  const numDoc = v => /\d/.test(v) && !leggiData(v) && !pivaValida(v) && v.length<=20;
+  if(!out.doc){ const n = sottoEtichetta(raw, /^(d[do0]t|d\.d\.t\.?|bolla)\s*(n[°º.r]*|num(ero)?)$/i, numDoc); if(n) out.doc = "DDT "+n.split(" ")[0]; }
+  if(!out.doc){ const n = sottoEtichetta(raw, /^(n[°º.r]*|num(ero)?)(\s*doc(umento)?)?$/i, numDoc); if(n) out.doc = n.split(" ")[0]; }
+  if(!out.data) out.data = leggiData(sottoEtichetta(raw, /^(d[do0]t|d\.d\.t\.?|bolla)\s*data$|^data\s*(d[do0]t|d\.d\.t\.?|bolla|consegna)$/i, v=>!!leggiData(v)));
+  if(!out.data) for(const l of righe){ out.data = leggiData(l); if(out.data) break; }
+  // fornitore: per partita IVA, poi per nome già noto, poi dall'intestazione
+  const pive = pivaNelTesto(righe);
+  const perPiva = pive.map(p=>S.fornitori.find(f=>pivaPulita(f.piva)===p)).find(Boolean);
+  out.piva = perPiva ? pivaPulita(perPiva.piva) : (pive[0]||"");
   const testa = righe.slice(0,14).join(" ");
-  let bf=null, bs=0; S.fornitori.forEach(f=>{ const sc=somiglia(testa,f.nome); if(sc>bs){bs=sc;bf=f;} });
-  if(bf && bs>=0.6) out.fornitoreId = bf.id;
-  else { const cand = righe.slice(0,6).find(l=>/[a-z]{3}/i.test(l) && !SALTA.test(l) && !/\d{5}/.test(l) && l.replace(/[^a-z]/gi,"").length>=5); if(cand) out.fornitoreNuovo = cand.replace(/[^\w&'.\s-]/g,"").trim().slice(0,40); }
+  let bf=null, bs=0; S.fornitori.forEach(f=>{ if(f.piva && out.piva && pivaPulita(f.piva)!==out.piva) return; const sc=somiglia(testa,f.nome); if(sc>bs){bs=sc;bf=f;} });
+  if(perPiva) out.fornitoreId = perPiva.id;
+  else if(bf && bs>=0.6) out.fornitoreId = bf.id;
+  else {
+    const FORMA = /\b(s\.? ?r\.? ?l\.?( ?s\.?)?|s\.? ?p\.? ?a\.?|s\.? ?n\.? ?c\.?|s\.? ?a\.? ?s\.?|soc\.? ?coop\.?|coop\.?)(?=\s|$|[,;])/i;
+    const destinatario = c => { const k=chiaveNome(c); if(!k) return false; // stesso nome due volte sulla riga (consegna e fatturazione) o vicino a "Spett./Destinatario"
+      return righe.some((l,i)=>{ const n=chiaveNome(l).split(k).length-1; return n>=2 || (n>=1 && /(spett|destinat|intestat|consegna a|cliente|fatturare a)/i.test(righe.slice(Math.max(0,i-1),i+1).join(" "))); }); };
+    const ok = c => c && c.split(" ").length<=7 && /[a-zà-ú]{3}/i.test(c) && !SALTA.test(c.replace(FORMA,"")) && !/\d{4}/.test(c) && chiaveNome(c)!==chiaveNome(S.settings.locale) && !destinatario(c);
+    const taglia = c => { const m=c.match(FORMA); return (m? c.slice(0, m.index+m[0].length) : c).replace(/^[^\wà-ú]+/i,"").trim(); };
+    const iPiva = out.piva ? righe.findIndex(l=>pivaPulita(l.replace(/[^\dIT]/g," ")).includes(out.piva) || l.replace(/\D/g,"").includes(out.piva)) : -1;
+    const sopra = iPiva>=0 ? raw.slice(Math.max(0,iPiva-8), iPiva+1) : raw.slice(0,10);
+    const conForma = l => colonne(l).filter(c=>FORMA.test(c)).map(taglia).filter(ok);
+    const cand = sopra.flatMap(conForma)[0] || raw.flatMap(conForma)[0]
+      || raw.slice(0,10).map(l=>taglia(colonne(l)[0]||"")).filter(ok)[0];
+    if(cand) out.fornitoreNuovo = cand.replace(/[^\wà-ú&'.\s-]/gi,"").trim().slice(0,40);
+  }
   // righe articolo
   for(const l of righe){
     if(SALTA.test(l)) continue;
     const t = l.split(" ");
     let lastAlpha = -1;
-    t.forEach((w,ix)=>{ if(/[a-zà-ú]{2,}/i.test(w) && !UNITA.test(w)) lastAlpha = ix; });
+    t.forEach((w,ix)=>{ if(/[a-zà-ú]{2,}/i.test(w) && !SOLO_UM.test(w)) lastAlpha = ix; });
     if(lastAlpha<0) continue;
-    let descTok = t.slice(0,lastAlpha+1); while(descTok.length && /^[\w\-\/.]*\d[\w\-\/.]*$/.test(descTok[0]) && !/[a-z]{3}/i.test(descTok[0])) descTok.shift();
-    const desc = descTok.join(" ").replace(/\s{2,}/g," ").trim();
+    let descTok = t.slice(0,lastAlpha+1); while(descTok.length && /^[\w\-\/.]*\d[\w\-\/.]*$/.test(descTok[0]) && !/[a-z]{3}/i.test(descTok[0]) && !/^\d+x\d+$/i.test(descTok[0])) descTok.shift();
+    if(/:$/.test(descTok[descTok.length-1]||"")) continue; // "Etichetta: valore"
+    const desc = descTok.join(" ").replace(/^[^\wà-ú]+/i,"").trim();
     if(desc.replace(/[^a-z]/gi,"").length<3) continue;
-    const coda = t.slice(lastAlpha+1).join(" ");
-    const um = (coda.match(UNITA)||l.match(UNITA)||[])[1]||"";
-    const nums = t.slice(lastAlpha+1).map(w=>w.replace(/[€]/g,"")).filter(w=>NUMRE.test(w)).map(toNum).filter(n=>isFinite(n));
-    if(!nums.length) continue;
-    let qta=null, prezzo=null;
-    // cerca q × p ≈ importo
-    outer: for(let a=0;a<nums.length;a++) for(let b=a+1;b<nums.length;b++) for(let c=b+1;c<nums.length;c++){
-      const q=nums[a], p=nums[b], tot=nums[c]; if(q>0&&p>0&&tot>0&&Math.abs(q*p-tot)/tot<0.03){ qta=q; prezzo=p; break outer; }
-    }
-    if(qta==null){
-      if(nums.length>=3){ qta=nums[nums.length-3]; prezzo=nums[nums.length-2]; } // colonne standard: quantità, prezzo, importo
-      if(qta==null){ if(nums.length>=2){ qta=nums[0]; prezzo=nums[1]; } else { qta=nums[0]; } }
+    const coda = t.slice(lastAlpha+1).map(w=>w.replace(/[€]/g,""));
+    let qta=null, prezzo=null, um="";
+    // 1) quantità seguita dall'unità ("4 PK 24 EA 578,94"): vale l'ultima (quella fatturata)
+    let kPair = -1; for(let k=0;k<coda.length-1;k++) if(NUMRE.test(coda[k]) && SOLO_UM.test(coda[k+1])){ qta=toNum(coda[k]); um=coda[k+1].replace(/\.$/,""); kPair=k+1; }
+    if(kPair>=0){
+      const soldi = coda.slice(kPair+1).filter(w=>/^-?\d{1,3}(?:\.\d{3})*,\d+$|^-?\d+[.,]\d+$/.test(w)).map(toNum).filter(n=>n>0);
+      if(soldi.length>=2 && Math.abs(qta*soldi[0]-soldi[1])/soldi[1]<0.03) prezzo = soldi[0];
+      else if(soldi.length && qta>0) prezzo = soldi[soldi.length>=2?1:0]/qta; // c'è solo l'importo: prezzo = importo / quantità
+    } else {
+      // 2) unità prima dei numeri ("kg 2,00 18,50 37,00")
+      um = (coda.join(" ").match(UNITA)||l.match(UNITA)||[])[1]||"";
+      const nums = coda.filter(w=>NUMRE.test(w)).map(toNum).filter(n=>isFinite(n));
+      if(!nums.length) continue;
+      if(!nums.some((n,ix)=>/[.,]\d/.test(coda.filter(w=>NUMRE.test(w))[ix])) && nums.length<2 && !um) continue; // un solo numero intero senza unità: indirizzo o codice
+      outer: for(let a=0;a<nums.length;a++) for(let b=a+1;b<nums.length;b++) for(let c=b+1;c<nums.length;c++){
+        const q=nums[a], p=nums[b], tot=nums[c]; if(q>0&&p>0&&tot>0&&Math.abs(q*p-tot)/tot<0.03){ qta=q; prezzo=p; break outer; }
+      }
+      if(qta==null){
+        if(nums.length>=3){ qta=nums[nums.length-3]; prezzo=nums[nums.length-2]; } // colonne standard: quantità, prezzo, importo
+        else if(nums.length===2){ qta=nums[0]; prezzo=nums[1]; } else qta=nums[0];
+      }
     }
     if(!(qta>0) || qta>5000) continue;
-    let unita = /^(lt|l|litri|ml)$/i.test(um)?"l" : /^(pz|pezzi|nr|n|cf|conf|ct|cartone|crt|bt|bott)$/i.test(um)?"pz" : "kg";
-    if(/^(gr|g)$/i.test(um)){ qta = qta/1000; if(prezzo) prezzo = prezzo*1000; }
-    if(/^ml$/i.test(um)){ qta = qta/1000; if(prezzo) prezzo = prezzo*1000; }
+    if(/^(it|1t)$/i.test(um)) um = "lt";
+    const unita = unitaApp(um);
+    if(/^(gr|g|ml)$/i.test(um)){ qta = qta/1000; if(prezzo) prezzo = prezzo*1000; }
     const art = trovaArticolo(desc);
-    out.righe.push({ingId: art? art.id : "", nuovo: art? "" : desc.slice(0,40), unita: art? art.unita : unita, qta: Math.round(qta*1000)/1000, prezzo: prezzo? Math.round(prezzo*10000)/10000 : (art? art.prezzo : ""), letto: l});
+    out.righe.push({um, ingId: art? art.id : "", nuovo: art? "" : desc.slice(0,60), unita: art? art.unita : unita, qta: Math.round(qta*1000)/1000, prezzo: prezzo? Math.round(prezzo*10000)/10000 : (art? art.prezzo : ""), letto: l});
   }
   return out;
 }
-async function scattaBolla(){
+function scattaBolla(){
   if(!isPro()) return schedaLicenza();
-  const inp = document.createElement("input"); inp.type="file"; inp.accept="image/*"; inp.setAttribute("capture","environment");
+  openSheet(`<div class="sheet-h"><h2>Carica una bolla</h2><button class="btn ghost" data-close>Chiudi</button></div>
+    <p class="muted small" style="margin-top:0">Inquadra la bolla dritta e ben illuminata, con la tabella degli articoli tutta visibile.</p>
+    <button class="btn block" id="bCam" style="margin-bottom:10px">📷 Scatta una foto</button>
+    <button class="btn sec block" id="bLib">🖼️ Scegli una foto già fatta</button>`);
+  $("#bCam").onclick = ()=>sceltaFile(true);
+  $("#bLib").onclick = ()=>sceltaFile(false);
+}
+function sceltaFile(camera){
+  const inp = document.createElement("input"); inp.type="file"; inp.accept="image/*"; if(camera) inp.setAttribute("capture","environment");
+  inp.style.display="none"; document.body.appendChild(inp);
   inp.onchange = async ()=>{
-    const f = inp.files && inp.files[0]; if(!f) return;
+    const f = inp.files && inp.files[0]; inp.remove(); if(!f) return;
     openSheet(`<div class="sheet-h"><h2>Lettura della bolla</h2><button class="btn ghost" data-close>Annulla</button></div>
       <div style="text-align:center;padding:10px 0 4px"><div style="font-size:40px">📄</div><div class="b" id="ocrSt">Preparo la foto…</div>
       <div class="bar" style="margin:12px 0"><i id="ocrBar" style="width:5%;background:var(--brand-2)"></i></div>
@@ -1064,7 +1178,7 @@ async function scattaBolla(){
         <details><summary class="small muted">Testo letto</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(testo)}</pre></details>
         <div class="btns" style="margin-top:12px"><button class="btn" id="riprova">Riprova</button><button class="btn sec" id="manuale">Inserisci a mano</button></div>`);
         $("#riprova").onclick=scattaBolla; $("#manuale").onclick=()=>editCarico(); return; }
-      editCarico({data:r.data||oggi(), fornitoreId:r.fornitoreId, fornitoreNuovo:r.fornitoreNuovo, doc:r.doc, righe:r.righe, foto:thumb, testo});
+      editCarico({data:r.data||oggi(), fornitoreId:r.fornitoreId, fornitoreNuovo:r.fornitoreNuovo, piva:r.piva, doc:r.doc, righe:r.righe, foto:thumb, testo});
     }catch(e){ console.error(e); toast("Lettura non riuscita: riprova o inserisci a mano"); closeSheet(); }
   };
   inp.click();
@@ -1074,15 +1188,19 @@ async function scattaBolla(){
 function editCarico(pref){
   const d = pref || {data:oggi(), fornitoreId:"", doc:"", righe:[{ingId:"", qta:"", prezzo:""}]};
   const daFoto = !!d.foto;
-  const optsRiga = r => (r.nuovo? `<option value="__crea" selected>+ Crea «${esc(r.nuovo)}»</option>` : "") + ingOpts(r.nuovo? "" : r.ingId, false).replace('<option value="">Scegli articolo…</option>', r.nuovo? '<option value="">Scegli articolo…</option>' : '<option value="">Scegli articolo…</option>');
+  const optsRiga = r => (r.nuovo? `<option value="__crea" selected>+ Nuovo articolo</option>` : "") + ingOpts(r.nuovo? "" : r.ingId, false).replace('<option value="">Scegli articolo…</option>', r.nuovo? '<option value="">Scegli articolo…</option>' : '<option value="">Scegli articolo…</option>');
   function righeHtml(){ return d.righe.map((r,ix)=>{ const i=ingById(r.ingId); const un = i? i.unita : (r.unita||"kg"); return `
     <div class="lrow l4" data-ix="${ix}" ${r.letto?`title="${esc(r.letto)}"`:""}><select class="cIng" style="${r.nuovo?"border-color:var(--accent)":""}">${optsRiga(r)}</select>
     <input class="cQta" inputmode="decimal" placeholder="${unitS(un)}" value="${fmtIn(r.qta)}">
     <input class="cPr" inputmode="decimal" placeholder="${unitP(un)}" value="${fmtIn(r.prezzo)}">
     <button class="x">×</button></div>
-    ${r.letto?`<div class="muted xs ell" style="margin:-4px 0 8px 2px">letto: ${esc(r.letto)}</div>`:""}`; }).join(""); }
+    ${!i && r.nuovo?`<div class="row" style="gap:8px;margin:-4px 0 6px"><input class="cNome" value="${esc(r.nuovo)}" placeholder="Nome del nuovo articolo" style="flex:1"><select class="cUn" style="width:76px">${["kg","l","pz"].map(u=>`<option ${(r.unita||"kg")===u?"selected":""}>${u}</option>`).join("")}</select></div>`:""}
+    ${i?`<div class="xs gq" data-ix="${ix}" style="margin:-4px 0 4px 2px;color:var(--brand-2)">${testoGiac(i, r)}</div>`:""}
+    ${i && r.um && unitaDaUm(r.um) && unitaDaUm(r.um)!==i.unita?`<div class="xs" style="margin:0 0 4px 2px;color:var(--bad)">⚠ Sulla bolla l'unità è «${esc(r.um)}», l'articolo è in ${unitS(i.unita)}: controlla la quantità</div>`:""}
+    ${r.letto?`<div class="muted xs ell" style="margin:0 0 8px 2px">letto: ${esc(r.letto)}</div>`:""}`; }).join(""); }
+  function testoGiac(i, r){ const g=giacenza(i.id).q, n=g+num(r.qta); return `In magazzino ${fmt(g)} → ${fmt(n)} ${unitS(i.unita)} · valore +${eur(num(r.qta)*(num(r.prezzo)||num(i.prezzo)))}`; }
   const tot = ()=> d.righe.reduce((a,r)=>a+num(r.qta)*num(r.prezzo),0);
-  const fornSel = (d.fornitoreNuovo && !d.fornitoreId ? `<option value="__creaF" selected>+ Crea «${esc(d.fornitoreNuovo)}»</option>` : "") + fornOpts(d.fornitoreNuovo && !d.fornitoreId ? "__x" : d.fornitoreId).replace(`<option value="__new">+ Nuovo fornitore…</option>`,"");
+  const fornSel = (d.fornitoreNuovo && !d.fornitoreId ? `<option value="__creaF" selected>+ Nuovo fornitore</option>` : "") + fornOpts(d.fornitoreNuovo && !d.fornitoreId ? "__x" : d.fornitoreId).replace(`<option value="__new">+ Nuovo fornitore…</option>`,"");
   const nNuovi = d.righe.filter(r=>r.nuovo).length;
   openSheet(`
     <div class="sheet-h"><h2>${daFoto?"Controlla la bolla":"Carico merce"}</h2><button class="btn ghost" data-close>Chiudi</button></div>
@@ -1092,6 +1210,9 @@ function editCarico(pref){
       <p class="muted small" style="margin:0">Oppure copia le righe a mano. I prezzi degli articoli si aggiornano da soli.</p>`}
     <div class="grid2"><div><label>Data</label><input id="cData" type="date" value="${d.data}"></div><div><label>N. fattura / DDT</label><input id="cDoc" value="${esc(d.doc)}" placeholder="facoltativo"></div></div>
     <label>Fornitore</label><select id="cForn">${fornSel}</select>
+    ${d.fornitoreNuovo && !d.fornitoreId?`<input id="cFNome" value="${esc(d.fornitoreNuovo)}" placeholder="Nome del nuovo fornitore" style="margin-top:8px">`:""}
+    ${daFoto||d.piva?`<label>Partita IVA fornitore</label><input id="cPiva" inputmode="numeric" value="${esc(d.piva||"")}" placeholder="Non letta: puoi scriverla">
+    <div class="xs" id="cPivaInfo" style="margin-top:4px"></div>`:""}
     <div class="row between xs muted" style="margin:14px 0 6px"><span>Articolo</span><span style="margin-left:auto;width:70px">Quantità</span><span style="width:108px">Prezzo unit.</span></div>
     <div id="righe">${righeHtml()}</div>
     <div class="btns"><button class="btn sec sm" id="addR">+ Riga</button>${d.fornitoreId?`<button class="btn soft sm" id="listino">Righe dal listino</button>`:""}</div>
@@ -1104,14 +1225,27 @@ function editCarico(pref){
   function bind(){
     $$("#righe .lrow").forEach(row=>{ const ix=+row.dataset.ix;
       row.querySelector(".cIng").onchange=e=>{ const v=e.target.value; if(v==="__crea"){ return; } d.righe[ix].ingId=v; d.righe[ix].nuovo=""; const i=ingById(v); if(i && !d.righe[ix].prezzo) d.righe[ix].prezzo=i.prezzo; if(i&&!d.fornitoreId&&i.fornitoreId){ d.fornitoreId=i.fornitoreId; $("#cForn").value=i.fornitoreId; } $("#righe").innerHTML=righeHtml(); bind(); updTot(); };
-      row.querySelector(".cQta").oninput=e=>{ d.righe[ix].qta=e.target.value; updTot(); };
-      row.querySelector(".cPr").oninput=e=>{ d.righe[ix].prezzo=e.target.value; updTot(); };
+      row.querySelector(".cQta").oninput=e=>{ d.righe[ix].qta=e.target.value; updTot(); const gq=$(`.gq[data-ix="${ix}"]`), i=ingById(d.righe[ix].ingId); if(gq&&i) gq.textContent=testoGiac(i, d.righe[ix]); };
+      const nx=row.nextElementSibling; if(nx && nx.querySelector && nx.querySelector(".cNome")){ nx.querySelector(".cNome").oninput=e=>{ d.righe[ix].nuovo=e.target.value; }; nx.querySelector(".cUn").onchange=e=>{ d.righe[ix].unita=e.target.value; }; }
+      row.querySelector(".cPr").oninput=e=>{ d.righe[ix].prezzo=e.target.value; updTot(); const gq=$(`.gq[data-ix="${ix}"]`), i=ingById(d.righe[ix].ingId); if(gq&&i) gq.textContent=testoGiac(i, d.righe[ix]); };
       row.querySelector(".x").onclick=()=>{ d.righe.splice(ix,1); if(!d.righe.length) d.righe.push({ingId:"",qta:"",prezzo:""}); $("#righe").innerHTML=righeHtml(); bind(); updTot(); };
     });
   }
   bind();
-  const readTop = ()=>{ d.data=$("#cData").value||oggi(); d.doc=$("#cDoc").value.trim(); const v=$("#cForn").value; if(v!=="__creaF"){ d.fornitoreId=v; if(v) d.fornitoreNuovo=""; } };
-  $("#cForn").onchange = ()=>{ readTop(); if($("#cForn").value!=="__creaF") editCarico(d); };
+  const readTop = ()=>{ d.data=$("#cData").value||oggi(); d.doc=$("#cDoc").value.trim(); if($("#cPiva")) d.piva=pivaPulita($("#cPiva").value); const v=$("#cForn").value; if(v!=="__creaF"){ d.fornitoreId=v; if(v) d.fornitoreNuovo=""; } };
+  function infoPiva(){ const el=$("#cPivaInfo"); if(!el) return; const pv=pivaPulita($("#cPiva").value); const v=$("#cForn").value; const f=v&&v!=="__creaF"?fornById(v):null;
+    let t="", col="var(--muted)";
+    if(!pv) t = "Senza partita IVA il fornitore viene riconosciuto solo dal nome.";
+    else if(!pivaValida(pv)){ t="⚠ Partita IVA non valida: controlla le cifre."; col="var(--bad)"; }
+    else { const o=S.fornitori.find(x=>pivaPulita(x.piva)===pv);
+      if(o && (!f || o.id!==f.id)){ t=`⚠ Questa partita IVA è di «${o.nome}»: alla registrazione il carico va a lui.`; col="var(--bad)"; }
+      else if(f && f.piva && pivaPulita(f.piva)!==pv){ t=`⚠ Diversa da quella salvata per ${f.nome} (${f.piva}).`; col="var(--bad)"; }
+      else if(f && pivaPulita(f.piva)===pv) { t="✓ Fornitore riconosciuto dalla partita IVA."; col="var(--ok)"; }
+      else t = f ? "✓ Valida: verrà salvata nella scheda del fornitore." : "✓ Valida: il nuovo fornitore avrà questa partita IVA."; }
+    el.textContent=t; el.style.color=col; }
+  if($("#cPiva")){ $("#cPiva").oninput=infoPiva; infoPiva(); }
+  if($("#cFNome")) $("#cFNome").oninput=e=>{ d.fornitoreNuovo=e.target.value.trim(); };
+  $("#cForn").onchange = ()=>{ readTop(); if($("#cForn").value!=="__creaF") editCarico(d); else infoPiva(); };
   $("#addR").onclick = ()=>{ d.righe.push({ingId:"",qta:"",prezzo:""}); $("#righe").innerHTML=righeHtml(); bind(); };
   if($("#listino")) $("#listino").onclick = ()=>{ readTop(); const arts=S.ingredienti.filter(i=>i.fornitoreId===d.fornitoreId).sort(byNome); const gia=new Set(d.righe.map(r=>r.ingId)); d.righe = d.righe.filter(r=>r.ingId||r.nuovo); arts.forEach(i=>{ if(!gia.has(i.id)) d.righe.push({ingId:i.id, qta:"", prezzo:i.prezzo}); }); if(!d.righe.length) d.righe.push({ingId:"",qta:"",prezzo:""}); editCarico(d); };
   $("#ok").onclick = ()=>{
@@ -1120,11 +1254,21 @@ function editCarico(pref){
     const righe = d.righe.filter(r=>(r.ingId||r.nuovo) && num(r.qta)>0);
     if(!righe.length){ toast("Inserisci almeno una riga con quantità"); return; }
     if(!S.ingredienti.length && !righe.some(r=>r.nuovo)){ toast("Prima aggiungi almeno un articolo"); return; }
-    if($("#cForn").value==="__creaF" && d.fornitoreNuovo){ const nf={id:uid(), nome:d.fornitoreNuovo, tel:"", email:"", giorni:"", note:""}; S.fornitori.push(nf); d.fornitoreId=nf.id; }
+    const pv = d.piva||"";
+    if(pv && !pivaValida(pv)){ toast("Partita IVA del fornitore non valida: correggila o cancellala"); return; }
+    const perPiva = pv ? S.fornitori.find(x=>pivaPulita(x.piva)===pv) : null;
+    if(perPiva) d.fornitoreId = perPiva.id; // la partita IVA identifica il fornitore
+    else if($("#cForn").value==="__creaF" && d.fornitoreNuovo){
+      const esiste = trovaFornitore(pv, d.fornitoreNuovo);
+      if(esiste){ d.fornitoreId = esiste.id; if(pv && !esiste.piva) esiste.piva = pv; }
+      else { const nf={id:uid(), nome:d.fornitoreNuovo, piva:pv, tel:"", email:"", giorni:"", note:""}; S.fornitori.push(nf); d.fornitoreId=nf.id; }
+    } else if(pv && d.fornitoreId){ const f=fornById(d.fornitoreId); if(f && !f.piva) f.piva = pv; }
+    const valPrima = valoreMagazzino();
     const gruppo = uid(); const aum = []; let creati = 0;
     righe.forEach((r,k)=>{
       let i = ingById(r.ingId);
-      if(!i && r.nuovo){ i = {id:uid(), nome:r.nuovo.charAt(0).toUpperCase()+r.nuovo.slice(1).toLowerCase(), unita:r.unita||"kg", prezzo:num(r.prezzo), resa:100, fornitoreId:d.fornitoreId, scortaMin:"", storico: num(r.prezzo)? [{data:d.data, prezzo:num(r.prezzo)}] : []}; S.ingredienti.push(i); creati++; }
+      if(!i && r.nuovo){ const nm = r.nuovo.replace(/x/g,"X")===r.nuovo.toUpperCase() ? r.nuovo.charAt(0)+r.nuovo.slice(1).toLowerCase() : r.nuovo; i = S.ingredienti.find(x=>norm(x.nome)===norm(nm)); }
+      if(!i && r.nuovo){ const nm = r.nuovo.replace(/x/g,"X")===r.nuovo.toUpperCase() ? r.nuovo.charAt(0)+r.nuovo.slice(1).toLowerCase() : r.nuovo; i = {id:uid(), nome:nm, unita:r.unita||"kg", prezzo:num(r.prezzo), resa:100, fornitoreId:d.fornitoreId, scortaMin:"", storico: num(r.prezzo)? [{data:d.data, prezzo:num(r.prezzo)}] : []}; S.ingredienti.push(i); creati++; }
       if(!i) return;
       const prezzo = num(r.prezzo)||num(i.prezzo);
       S.movimenti.push({id:uid(), ts:Date.now()+k, data:d.data, tipo:"carico", ingId:i.id, qta:num(r.qta), prezzo, fornitoreId:d.fornitoreId, doc:d.doc, gruppo});
@@ -1133,7 +1277,8 @@ function editCarico(pref){
     });
     S.ordini.filter(o=>o.fornitoreId===d.fornitoreId && o.stato!=="ricevuto").forEach(o=>o.stato="ricevuto");
     save(); closeSheet(); render();
-    toast(aum.length? `Carico registrato. Prezzo aumentato: ${aum.slice(0,2).join(", ")}${aum.length>2?"…":""}` : `Carico registrato: ${righe.length} righe${creati?`, ${creati} ${creati==1?"articolo nuovo":"articoli nuovi"}`:""}`);
+    const valDopo = valoreMagazzino();
+    toast(aum.length? `Carico registrato. Prezzo aumentato: ${aum.slice(0,2).join(", ")}${aum.length>2?"…":""}` : `Carico registrato: ${righe.length} righe${creati?`, ${creati} ${creati==1?"articolo nuovo":"articoli nuovi"}`:""}. Magazzino ${eur(valDopo)} (${valDopo>=valPrima?"+":""}${eur(valDopo-valPrima)})`);
   };
 }
 
@@ -1369,6 +1514,7 @@ function caricaDemo(){
 
 if(NATIVE){ $("#igTop").removeAttribute("target"); }
 inizioProva();
+if(window.__fornUniti){ save(); setTimeout(()=>toast(`Uniti ${window.__fornUniti} fornitori doppi (stesso nome o partita IVA)`), 800); }
 render();
 caricaLicenza().then(()=>render());
 if(!NATIVE && "serviceWorker" in navigator && location.protocol.startsWith("http")){
