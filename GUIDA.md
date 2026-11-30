@@ -63,6 +63,15 @@ Claude può guidarti passo passo mentre lo fai.
 
 **Rischio da conoscere:** Apple a volte rifiuta app considerate "troppo semplici" (regola 4.2). Questa ha funzioni reali, lavora offline e non è un sito impacchettato, quindi ha buone probabilità. Se la rifiutassero, si aggiungono funzioni (es. foto del piatto, PDF del report) e si ripresenta.
 
+## Carico merce dalla foto della bolla
+
+- Nella home o nel Magazzino tocca **Bolla**, fotografa il DDT o la fattura (oppure scegli una foto già scattata).
+- L'app legge fornitore, data, numero del documento, articoli, quantità e prezzi, e li abbina agli articoli già presenti in magazzino.
+- Si apre la schermata di controllo: ogni riga mostra il testo letto, così si corregge al volo. Gli articoli e il fornitore non ancora presenti si creano con un tocco ("+ Crea …").
+- Toccando **Registra** giacenze e prezzi si aggiornano, e gli aumenti di prezzo vengono segnalati.
+- La lettura avviene **sul telefono**, anche senza internet: nessuna foto viene inviata a server. La prima volta può servire qualche secondo in più.
+- Per risultati migliori: foto dritta, ben illuminata, inquadrando la tabella degli articoli. È una funzione della versione Pro (inclusa nella prova di 14 giorni).
+
 ## Aggiornare l'app
 
 Le modifiche si fanno in `www/`. Su GitHub la versione web si aggiorna da sola. Per gli store: aumenta il numero di versione (Android: `versionCode` in `android/app/build.gradle`; iPhone: "Version" in Xcode), ricostruisci e ricarica.

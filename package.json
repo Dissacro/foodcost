@@ -17,6 +17,9 @@
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^8.6.3"
+    "@capacitor/cli": "^8.6.3",
+    "@tesseract.js-data/ita": "^1.0.0",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^6.1.2"
   }
 }

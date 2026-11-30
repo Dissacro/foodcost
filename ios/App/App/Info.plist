@@ -6,6 +6,10 @@
 	<false/>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>La fotocamera serve per fotografare la bolla o la fattura e caricare la merce in magazzino.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Serve per scegliere la foto di una bolla o fattura già scattata.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>it</string>
 	<key>CFBundleDisplayName</key>
